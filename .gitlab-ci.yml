@@ -1,0 +1,92 @@
+stages:
+  - plan
+  - checkov
+  - apply
+  - terratest
+  - destroy
+
+variables:
+  TF_ROOT: ${CI_PROJECT_DIR}/infra
+  TF_VAR_cloud_id: $YC_CLOUD_ID
+  TF_VAR_folder_id: $YC_FOLDER_ID
+  TF_VAR_ssh_public_key: $SSH_PUBLIC_KEY
+  OPERATION:
+    description: "Select CI/CD-operation"
+    value: "terraform"
+    options:
+      - "terraform"
+      - "ansible"
+      - "k8s"
+
+before_script:
+  - cd ${TF_ROOT}
+  - echo ${AUTHORIZED_KEY} | base64 -d > ./authorized_key.json
+  - export TF_HTTP_PASSWORD=${TF_HTTP_PASSWORD}
+
+plan:
+  stage: plan
+  script:
+    - terraform init
+    - terraform plan -out=tfplan
+  artifacts:
+    paths:
+      - ${TF_ROOT}/tfplan
+    expire_in: 1 hour
+  rules:
+    - if: '$OPERATION == "terraform"'
+      when: always
+    - when: never
+
+checkov:
+  stage: checkov
+  image: bridgecrew/checkov:latest
+  script:
+    - cd ${TF_ROOT}
+    - checkov -d . -c .checkov.yml
+  needs:
+    - plan
+  rules:
+    - if: '$OPERATION == "terraform"'
+      when: always
+    - when: never
+  allow_failure: true
+
+apply:
+  stage: apply
+  script:
+    - terraform init
+    - terraform apply -input=false tfplan
+  dependencies:
+    - plan
+  needs:
+    - plan
+  rules:
+    - if: '$OPERATION == "terraform"'
+      when: manual
+    - when: never
+  allow_failure: false
+
+terratest:
+  stage: terratest
+  image: golang:1.21
+  script:
+    - cd test
+    - go mod init terratest
+    - go mod tidy
+    - go test -v
+  needs:
+    - apply
+  dependencies:
+    - apply
+  allow_failure: false
+
+destroy:
+  stage: destroy
+  script:
+    - terraform init -input=false
+    - terraform destroy -auto-approve
+  rules:
+    - if: '$OPERATION == "terraform"'
+      when: manual
+    - when: never
+  allow_failure: false
