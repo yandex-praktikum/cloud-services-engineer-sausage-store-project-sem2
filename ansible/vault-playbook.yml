@@ -1,0 +1,7 @@
+---
+- name: Развертывание Vault
+  hosts: [vm-dev, vm-prod]
+  become: yes
+  roles:
+    - docker
+    - vault
