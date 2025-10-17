@@ -42,24 +42,6 @@ variable "folder_id" {
   type        = string
 }
 
-variable "network_name" {
-  description = "VPC network name"
-  type        = string
-  default     = "infra-net"
-}
-
-variable "subnet_cidr" {
-  description = "CIDR block for the subnet"
-  type        = string
-  default     = "10.0.0.0/24"
-}
-
-variable "prod_sg_name" {
-  description = "Security group name for prod"
-  type        = string
-  default     = "prod-sg"
-}
-
 variable "nat" {
   type = bool
   default = true

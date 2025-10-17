@@ -3,6 +3,7 @@ stages:
   - checkov
   - apply
   - terratest
+  - configure
   - destroy
 
 variables:
@@ -90,3 +91,20 @@ destroy:
       when: manual
     - when: never
   allow_failure: false
+
+deploy_vault:
+  stage: configure
+  image: python:3.10
+  before_script:
+    - pip install ansible docker
+    - apk add --no-cache openssh-client ansible
+    - mkdir -p ~/.ssh
+    - echo ${SSH_PRIVATE_KEY} | base64 -d > ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa
+    - eval $(ssh-agent -s)
+    - ssh-add ~/.ssh/id_rsa
+  script:
+    - cd ansible
+    - ansible-playbook -i inventory/vm.yml vault-playbook.yml
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "ansible"'

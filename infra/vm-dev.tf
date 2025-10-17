@@ -32,7 +32,7 @@ resource "yandex_compute_instance" "vm_dev" {
     serial-port-enable = "1"
     user-data = templatefile("${path.module}/init/vm-install.yml",
       {
-        SSH_KEY = var.ssh_public_key
+        SSH_PUBLIC_KEY = var.ssh_public_key
       })
   }
 
