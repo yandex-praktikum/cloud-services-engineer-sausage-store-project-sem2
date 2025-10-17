@@ -1,0 +1,25 @@
+---
+- name: Создать директорию для конфигурации Vault
+  file:
+    path: /opt/vault/config
+    state: directory
+    mode: '0755'
+
+- name: Создать директорию для Vault data
+  file:
+    path: /opt/vault/data
+    state: directory
+    mode: '0755'
+
+- name: Запустить Vault контейнер
+  docker_container:
+    name: vault
+    image: hashicorp/vault:1.15
+    state: started
+    restart_policy: always
+    ports:
+      - "8200:8200"
+    env:
+      VAULT_DEV_ROOT_TOKEN_ID: "root"
+      VAULT_DEV_LISTEN_ADDRESS: "0.0.0.0:8200"
+    command: "server -dev"
