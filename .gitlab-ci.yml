@@ -4,6 +4,8 @@ stages:
   - apply
   - terratest
   - configure
+  - build
+  - package
   - destroy
 
 variables:
@@ -99,13 +101,15 @@ destroy:
 
 configure:
   stage: configure
-  image: python:3.10
+  image: python:3.13
+  tags:
+    - docker
   before_script:
-    - pip install --break-system-packages ansible docker
+    - pip install --break-system-packages ansible
     - apt-get update && apt-get install -y openssh-client
     - mkdir -p ~/.ssh
     - echo ${SSH_PRIVATE_KEY} | base64 -d > ~/.ssh/id_rsa
-    - chmod 600 ~/.ssh/id_rsa
+    - chmod 700 ~/.ssh/id_rsa
     - eval $(ssh-agent -s)
     - ssh-add ~/.ssh/id_rsa
   script:
@@ -115,3 +119,32 @@ configure:
     - if: '$OPERATION == "ansible"'
       when: manual
     - when: never
+
+build-and-push-images:
+  stage: build
+  before_script:
+    - docker login -u $DOCKER_USER -p $DOCKER_PASSWORD
+  script:
+    - docker build --build-arg VERSION=$CI_COMMIT_SHA --push -t fursov231/sausage-backend:latest ./backend/
+    - docker build --push -t fursov231/sausage-frontend:latest ./frontend/
+    - docker build --push -t fursov231/sausage-backend-report:latest ./backend-report/
+  rules:
+    - if: $OPERATION == "k8s"
+      when: always
+
+package-helm-chart:
+  stage: package
+  image:
+    name: alpine/helm:3.12.0
+    entrypoint: [""]
+  script:
+    - apk add curl
+    - helm package ${CI_PROJECT_DIR}/sausage-store-chart
+    - curl -u "$NEXUS_HELM_REPO_USER:$NEXUS_HELM_REPO_PASSWORD" $NEXUS_HELM_REPO --upload-file *.tgz
+  needs:
+    - build-and-push-images
+  rules:
+    - if: $OPERATION == "k8s"
+      when: manual
+  tags:
+    - docker
