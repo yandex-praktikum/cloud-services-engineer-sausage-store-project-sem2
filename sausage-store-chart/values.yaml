@@ -1,5 +1,9 @@
 global:
   imagePullPolicy: Always
+  vault:
+    host: 51.250.1.239
+    name: vault
+    vaultToken: root
 
 frontend:
   replicas: 1
@@ -8,13 +12,11 @@ frontend:
     type: Recreate
   service:
     port: 80
-    targetPort: 8080
   ingress:
-    host: front-oreshek66.2sem.students-projects.ru
-    secretName: 2sem-students-projects-wildcard-secret
+    host: front-username.2sem.students-projects.ru
     path: /
     pathType: Prefix
-  containerPort: 8080
+  containerPort: 80
   image: fursov231/sausage-frontend:latest
   resources:
     requests:
@@ -31,21 +33,18 @@ backend:
     port: "8080"
     scrape: "true"
   env:
-    postgresUri: jdbc:postgresql://postgres:5432/sausage-store
-    postgresUser: store
-    postgresPassword: storepassword
+    postgresUri: jdbc:postgresql://postgresql:5432/sausage-store
     reportPath: /logs/reports
     logPath: /logs
-    vaultEnabled: false
   service:
     port: 8080
-    targetPort: 8080
   revisionHistoryLimit: 15
   replicas: 1
   strategy:
+    type: RollingUpdate
     rollingUpdate:
-      maxUnavailable: 1
-      maxSurge: 2
+      maxUnavailable: 50%
+      maxSurge: 20%
   image: fursov231/sausage-backend:latest
   imagePullPolicy: Always
   resources:
@@ -60,28 +59,34 @@ backend:
     httpGet:
       path: /actuator/health
       port: 8080
-    initialDelaySeconds: 60
-    periodSeconds: 10
-    timeoutSeconds: 3
-    failureThreshold: 3
+    initialDelaySeconds: 15
+    periodSeconds: 30
+    timeoutSeconds: 1
+    failureThreshold: 6
   vpa:
     updatePolicy:
-      updateMode: "Off"
+      updateMode: "Auto"
     resourcePolicy:
       containerPolicies:
         - containerName: "*"
+          minAllowed:
+            cpu: 0m
+            memory: 0Mi
+          maxAllowed:
+            cpu: 1
+            memory: 1Gi
           controlledResources: ["cpu", "memory"]
+          controlledValues: RequestsAndLimits
 
 backend-report:
-  env:
-    port: 8080
-  service:
-    port: 8080
   replicas: 1
+  revisionHistoryLimit: 15
   strategy:
     type: Recreate
+  env:
+    port: 8080
+    db: mongodb://reports:reportspassword@mongodb:27017/sausage-store
   image: fursov231/sausage-backend-report:latest
-  imagePullPolicy: Always
   resources:
     requests:
       memory: "128Mi"
@@ -89,51 +94,31 @@ backend-report:
     limits:
       memory: "256Mi"
       cpu: "500m"
-  containerPort: 8080
-  livenessProbe:
-    httpGet:
-      path: /api/v1/health
-      port: 8080
-    initialDelaySeconds: 60
-    periodSeconds: 10
-    timeoutSeconds: 3
-    failureThreshold: 3
-  hpa:
+  minReplicas: 1
+  maxReplicas: 5
+  metrics:
+  - type: Resource
     resource:
       name: cpu
       target:
-        averageUtilization: 75
         type: Utilization
+        averageUtilization: 75
+  containerPort: 8080
+
 
 infra:
   postgresql:
-    image: postgres:15
-    port: 5432
-    storageSize: 128Mi
-    username: store
-    password: storepassword
-    database: sausage-store
-    storageClassName: yc-network-hdd
-    resources:
-      requests:
-        memory: "64Mi"
-        cpu: "50m"
-      limits:
-        cpu: "100m"
-        memory: "128Mi"
+    env:
+      POSTGRES_DB: "sausage-store"
+      POSTGRES_USER: "store"
+      POSTGRES_PASSWORD: "storepassword"
+      PGDATA: /var/lib/postgresql/data/pgdata
+    containerPort: 5432
   mongodb:
     env:
       MONGO_INITDB_ROOT_USERNAME: root
       MONGO_INITDB_ROOT_PASSWORD: rootpassword
+      MONGO_REPORTS_DATABASE: sausage-store
+      MONGO_REPORTS_USERNAME: reports
+      MONGO_REPORTS_PASSWORD: reportspassword
     containerPort: 27017
-    reportUser: reportuser
-    reportPassword: reportpassword
-    reportDb: sausage-store
-    storage: 128Mi
-    resources:
-      requests:
-        memory: "128Mi"
-        cpu: "50m"
-      limits:
-        cpu: "100m"
-        memory: "256Mi"

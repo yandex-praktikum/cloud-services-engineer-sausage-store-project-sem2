@@ -39,16 +39,6 @@ spec:
                 configMapKeyRef:
                   name: {{ .Release.Name }}-{{ .Chart.Name }}-conf
                   key: postgres_uri
-            - name: SPRING_DATASOURCE_USERNAME
-              valueFrom:
-                configMapKeyRef:
-                  name: {{ .Release.Name }}-{{ .Chart.Name }}-conf
-                  key: postgres_user
-            - name: SPRING_DATASOURCE_PASSWORD
-              valueFrom:
-                configMapKeyRef:
-                  name: {{ .Release.Name }}-{{ .Chart.Name }}-conf
-                  key: postgres_password
             - name: REPORT_PATH
               valueFrom:
                 configMapKeyRef:
@@ -59,11 +49,13 @@ spec:
                 configMapKeyRef:
                   name: {{ .Release.Name }}-{{ .Chart.Name }}-conf
                   key: log_path
-            - name: SPRING_CLOUD_VAULT_ENABLED
+            - name: SPRING_CLOUD_VAULT_TOKEN
               valueFrom:
-                configMapKeyRef:
-                  name: {{ .Release.Name }}-{{ .Chart.Name }}-conf
-                  key: vault_enabled
+                secretKeyRef:
+                  name: {{ .Values.global.vault.name }}
+                  key: vault_token
+            - name: SPRING_CLOUD_VAULT_HOST
+              value: {{ .Values.global.vault.host }}
           resources:
 {{ toYaml .Values.resources | indent 12 }} 
           ports:
@@ -78,10 +70,6 @@ spec:
           items:
             - key: postgres_uri
               path: postgres_uri
-            - key: postgres_user
-              path: postgres_user
-            - key: postgres_password
-              path: postgres_password
             - key: report_path
               path: report_path
             - key: log_path

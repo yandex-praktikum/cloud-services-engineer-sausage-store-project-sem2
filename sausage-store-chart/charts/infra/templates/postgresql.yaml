@@ -1,68 +1,65 @@
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: postgres
+  name: postgresql
 spec:
-  serviceName: postgres
+  serviceName: postgresql
   replicas: 1
   selector:
     matchLabels:
-      app: postgres
+      app: postgresql
   template:
     metadata:
       labels:
-        app: postgres
+        app: postgresql
     spec:
       containers:
-        - name: postgres
-          image: {{ .Values.postgresql.image }}
-          ports:
-            - containerPort: {{ .Values.postgresql.port }}
-          resources:
-{{ toYaml .Values.postgresql.resources | indent 12 }}
-          env:
-            - name: POSTGRES_USER
-              value: {{ .Values.postgresql.username | quote }}
-            - name: POSTGRES_PASSWORD
-              value: {{ .Values.postgresql.password | quote }}
-            - name: POSTGRES_DB
-              value: {{ .Values.postgresql.database | quote }}
-            - name: PGDATA
-              value: /var/lib/postgresql/data/pgdata
-          volumeMounts:
-            - name: pgdata
-              mountPath: /var/lib/postgresql/data
-  volumeClaimTemplates:
-    - metadata:
-        name: pgdata
-      spec:
-        accessModes:
-          - ReadWriteOnce
-        storageClassName: {{ .Values.postgresql.storageClassName }}
+      - name: postgresql
+        image: postgres:16
+        envFrom:
+          - configMapRef:
+              name: postgresql-conf
+        ports:
+        - containerPort: {{ .Values.postgresql.containerPort }}
         resources:
           requests:
-            storage: {{ .Values.postgresql.storageSize }}
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: {{ .Release.Name }}-pgdata
-spec:
-  accessModes:
-    - ReadWriteOnce
-  resources:
-    requests:
-      storage: {{ .Values.postgresql.storageSize }}
-  storageClassName: {{ .Values.postgresql.storageClassName }}
+            memory: "128Mi"
+            cpu: "50m"
+          limits:
+            memory: "256Mi"
+            cpu: "100m"
+        volumeMounts:
+        - name: postgresql-data
+          mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+  - metadata:
+      name: postgresql-data
+    spec:
+      accessModes: [ "ReadWriteOnce" ]
+      resources:
+        requests:
+          storage: 1Gi
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: postgres
+  name: postgresql
+  labels:
+    app: postgresql
 spec:
-  clusterIP: None
-  selector:
-    app: postgres
   ports:
-    - port: {{ .Values.postgresql.port }}
-      targetPort: {{ .Values.postgresql.port }}
+  - port: {{ .Values.postgresql.containerPort }}
+    targetPort: {{ .Values.postgresql.containerPort }}
+  selector:
+    app: postgresql
+  clusterIP: None
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgresql-conf
+data:
+  POSTGRES_DB: {{ .Values.postgresql.env.POSTGRES_DB }}
+  POSTGRES_USER: {{ .Values.postgresql.env.POSTGRES_USER }}
+  POSTGRES_PASSWORD: {{ .Values.postgresql.env.POSTGRES_PASSWORD }}
+  PGDATA: {{ .Values.postgresql.env.PGDATA }}

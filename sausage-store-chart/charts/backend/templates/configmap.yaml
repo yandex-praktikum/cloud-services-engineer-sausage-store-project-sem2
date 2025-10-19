@@ -4,10 +4,7 @@ kind: ConfigMap
 metadata:
   name: {{ .Release.Name }}-{{ .Chart.Name }}-conf
 data:
-  postgres_uri: {{ .Values.env.postgresUri | quote }}
-  postgres_user: {{ .Values.env.postgresUser | quote }}
-  postgres_password: {{ .Values.env.postgresPassword | quote }}
-  report_path: {{ .Values.env.reportPath | quote }}
-  log_path: {{ .Values.env.logPath | quote }}
-  vault_enabled: {{ .Values.env.vaultEnabled | quote }}
+  postgres_uri: {{ .Values.env.postgresUri }}
+  report_path: {{ .Values.env.reportPath }}
+  log_path: {{ .Values.env.logPath }}
   

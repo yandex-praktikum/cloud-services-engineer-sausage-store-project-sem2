@@ -24,7 +24,12 @@ spec:
         ports:
         - containerPort: {{ .Values.mongodb.containerPort }}
         resources:
-{{ toYaml .Values.mongodb.resources | indent 10 }}
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
         volumeMounts:
         - name: mongodb-data
           mountPath: /data/db
@@ -35,7 +40,7 @@ spec:
       accessModes: [ "ReadWriteOnce" ]
       resources:
         requests:
-          storage: {{ .Values.mongodb.storage }}
+          storage: 1Gi
 ---
 apiVersion: v1
 kind: Service
@@ -54,60 +59,56 @@ spec:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ .Release.Name }}-mongodb-init
+  name: mongodb-init
   annotations:
-    "helm.sh/hook-weight": "5"
-    "helm.sh/hook-delete-policy": hook-succeeded
+    helm.sh/hook: "post-install"
+    helm.sh/hook-weight: "5"  # Вес, чтобы Job выполнялся после StatefulSet
 spec:
   template:
-    metadata:
-      name: mongodb-init
     spec:
-      restartPolicy: OnFailure
       containers:
-        - name: mongo-init
-          image: mongo:7.0
-          command:
-            - sh
-            - -c
-            - |
-              echo "Waiting for MongoDB to be ready...";
-              until mongosh "mongodb://$MONGO_INITDB_ROOT_USERNAME:$MONGO_INITDB_ROOT_PASSWORD@mongodb:{{ .Values.mongodb.containerPort }}/admin" --eval "db.adminCommand('ping')" > /dev/null 2>&1; do
-              echo "MongoDB not ready, sleeping...";
-              sleep 2;
-              done
-              echo "MongoDB is ready. Creating db and user..."
-              mongosh "mongodb://$MONGO_INITDB_ROOT_USERNAME:$MONGO_INITDB_ROOT_PASSWORD@mongodb:{{ .Values.mongodb.containerPort }}/admin" --eval '
-                db = db.getSiblingDB("{{ .Values.mongodb.reportDb }}");
-                db.createUser({
-                  user: "{{ .Values.mongodb.reportUser }}",
-                  pwd: "{{ .Values.mongodb.reportPassword }}",
-                  roles: [{ role: "readWrite", db: "{{ .Values.mongodb.reportDb }}" }]
-                });
-              '
-          resources:
-            requests:
-              cpu: "50m"
-              memory: "64Mi"
-            limits:
-              cpu: "100m"
-              memory: "128Mi"
-          env:
-            - name: MONGO_INITDB_ROOT_USERNAME
-              valueFrom:
-                configMapKeyRef:
-                  name: mongodb-conf
-                  key: MONGO_INITDB_ROOT_USERNAME
-            - name: MONGO_INITDB_ROOT_PASSWORD
-              valueFrom:
-                configMapKeyRef:
-                  name: mongodb-conf
-                  key: MONGO_INITDB_ROOT_PASSWORD
+      - name: mongodb-init
+        image: mongo:7.0
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "128Mi"
+          limits:
+            cpu: "200m"
+            memory: "256Mi"
+        envFrom:
+          - configMapRef:
+              name: mongodb-conf
+        command:
+          - sh
+          - -c
+          - |
+            echo "Waiting for MongoDB to be ready...";
+            until mongosh "mongodb://{{ .Values.mongodb.env.MONGO_INITDB_ROOT_USERNAME }}:{{ .Values.mongodb.env.MONGO_INITDB_ROOT_PASSWORD }}@mongodb:{{ .Values.mongodb.containerPort }}/admin" --eval "db.adminCommand('ping')" > /dev/null 2>&1; do
+            echo "MongoDB not ready, sleeping...";
+            sleep 2;
+            done
+            echo "MongoDB is ready. Creating db and user..."
+            mongosh "mongodb://{{ .Values.mongodb.env.MONGO_INITDB_ROOT_USERNAME }}:{{ .Values.mongodb.env.MONGO_INITDB_ROOT_PASSWORD }}@mongodb:{{ .Values.mongodb.containerPort }}/admin" --eval '
+              db = db.getSiblingDB("{{ .Values.mongodb.env.MONGO_REPORTS_DATABASE }}");
+              db.createUser({
+                user: "{{ .Values.mongodb.env.MONGO_REPORTS_USERNAME }}",
+                pwd: "{{ .Values.mongodb.env.MONGO_REPORTS_PASSWORD }}",
+                roles: [{ role: "readWrite", db: "{{ .Values.mongodb.env.MONGO_REPORTS_DATABASE }}" }]
+              });
+            '
+      restartPolicy: OnFailure
+  backoffLimit: 4
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: mongodb-conf
+  annotations:
+    helm.sh/hook-weight: "-50"
 data:
-  MONGO_INITDB_ROOT_USERNAME: {{ .Values.mongodb.env.MONGO_INITDB_ROOT_USERNAME | quote }}
-  MONGO_INITDB_ROOT_PASSWORD: {{ .Values.mongodb.env.MONGO_INITDB_ROOT_PASSWORD | quote }}
+  MONGO_INITDB_ROOT_USERNAME: {{ .Values.mongodb.env.MONGO_INITDB_ROOT_USERNAME }}
+  MONGO_INITDB_ROOT_PASSWORD: {{ .Values.mongodb.env.MONGO_INITDB_ROOT_PASSWORD }}
+  MONGO_REPORTS_DATABASE: {{ .Values.mongodb.env.MONGO_REPORTS_DATABASE }}
+  MONGO_REPORTS_USERNAME: {{ .Values.mongodb.env.MONGO_REPORTS_USERNAME }}
+  MONGO_REPORTS_PASSWORD: {{ .Values.mongodb.env.MONGO_REPORTS_PASSWORD }}

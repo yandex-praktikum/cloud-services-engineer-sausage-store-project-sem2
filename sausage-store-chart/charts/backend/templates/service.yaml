@@ -10,6 +10,6 @@ spec:
   ports:
     - port: {{ .Values.service.port }}
       protocol: TCP
-      targetPort: {{ .Values.service.targetPort }}
+      targetPort: {{ .Values.service.port }}
   selector:
     app: {{ .Release.Name }}-{{ .Chart.Name }}

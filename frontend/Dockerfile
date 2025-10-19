@@ -1,19 +1,10 @@
-FROM node:16-alpine AS builder
-
-WORKDIR /app
-
+FROM mhart/alpine-node:16 as builder
+WORKDIR /usr/src/app
 COPY package.json package-lock.json ./
-
-RUN npm ci
-
+RUN npm install
 COPY . .
-
 RUN npm run build
 
-FROM nginx:stable-alpine3.21
-
-COPY --from=builder /app/dist/frontend /usr/share/nginx/html
-
-RUN chown -R nginx:nginx /var/cache/nginx
-
-CMD ["nginx", "-g", "daemon off;"]
+FROM nginx:latest
+COPY --from=builder /usr/src/app/dist/frontend/* /usr/share/nginx/html/
+EXPOSE 80

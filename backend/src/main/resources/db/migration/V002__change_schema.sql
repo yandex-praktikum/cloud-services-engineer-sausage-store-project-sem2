@@ -1,8 +1,7 @@
-ALTER TABLE product ADD COLUMN price double precision;
-ALTER TABLE product ADD PRIMARY KEY (id);
-ALTER TABLE orders ADD COLUMN date_created date;
-ALTER TABLE orders ADD PRIMARY KEY (id);
-ALTER TABLE order_product ADD FOREIGN KEY (product_id) REFERENCES product(id);
-ALTER TABLE order_product ADD FOREIGN KEY (order_id) REFERENCES orders(id);
-DROP TABLE product_info;
-DROP TABLE orders_date;
+ALTER TABLE product ADD COLUMN IF NOT EXISTS price double precision;
+
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS date_created date default current_date;
+
+DROP TABLE IF EXISTS product_info;
+
+DROP TABLE IF EXISTS orders_date;

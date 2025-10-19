@@ -139,8 +139,8 @@ package-helm-chart:
     entrypoint: [""]
   script:
     - apk add curl
-    - helm package ${CI_PROJECT_DIR}/sausage-store-chart
-    - curl -u "$NEXUS_HELM_REPO_USER:$NEXUS_HELM_REPO_PASSWORD" $NEXUS_HELM_REPO --upload-file *.tgz
+    - helm package ${CI_PROJECT_DIR}/sausage-store-chart --destination ./helm-packaged
+    - curl -v --user "$NEXUS_HELM_REPO_USER:$NEXUS_HELM_REPO_PASSWORD" --upload-file ./helm-packaged/sausage-store-*.tgz "$NEXUS_HELM_REPO"
   needs:
     - build-and-push-images
   rules:

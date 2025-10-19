@@ -4,4 +4,4 @@ kind: ConfigMap
 metadata:
   name: {{ .Release.Name }}-{{ .Chart.Name }}-conf
 data:
-  app_port: {{ .Values.env.port | quote }}
+  port: "{{ .Values.env.port }}"
